@@ -1,0 +1,221 @@
+/* EduPilot AI — Enterprise Academic SaaS Design System */
+
+:root {
+    --ep-navy: #0F172A;
+    --ep-navy-mid: #1E293B;
+    --ep-blue: #1D4ED8;
+    --ep-blue-soft: #EFF6FF;
+    --ep-teal: #0D9488;
+    --ep-teal-soft: #F0FDFA;
+    --ep-bg: #F8FAFC;
+    --ep-surface: #FFFFFF;
+    --ep-border: #E2E8F0;
+    --ep-text: #0F172A;
+    --ep-muted: #64748B;
+}
+
+/* Global typography & page padding */
+.block-container {
+    padding-top: 1.6rem;
+    padding-bottom: 2.5rem;
+    max-width: 1240px;
+}
+
+/* Sidebar styling — Deep Navy enterprise rail */
+section[data-testid="stSidebar"] {
+    background-color: var(--ep-navy);
+    border-right: 1px solid #1E293B;
+}
+
+section[data-testid="stSidebar"] * {
+    color: #E2E8F0;
+}
+
+section[data-testid="stSidebar"] code {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #F8FAFC !important;
+    padding: 0.12rem 0.4rem;
+    border-radius: 4px;
+}
+
+section[data-testid="stSidebar"] .stRadio > div {
+    gap: 0.3rem;
+}
+
+section[data-testid="stSidebar"] .stRadio label {
+    background: transparent;
+    border-radius: 8px;
+    padding: 0.55rem 0.75rem;
+    transition: background-color 0.15s ease;
+    border: 1px solid transparent;
+}
+
+section[data-testid="stSidebar"] .stRadio label:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+section[data-testid="stSidebar"] .stRadio label[data-checked="true"] {
+    background-color: rgba(37, 99, 235, 0.22);
+    border: 1px solid rgba(96, 165, 250, 0.35);
+    color: #FFFFFF;
+}
+
+/* Brand block in sidebar */
+.ep-brand {
+    padding: 0.25rem 0.2rem 1rem 0.2rem;
+    border-bottom: 1px solid rgba(226, 232, 240, 0.14);
+    margin-bottom: 1rem;
+}
+
+.ep-brand-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #FFFFFF !important;
+    letter-spacing: -0.02em;
+    margin: 0;
+}
+
+.ep-brand-tagline {
+    font-size: 0.76rem;
+    color: #94A3B8 !important;
+    margin-top: 0.2rem;
+    line-height: 1.35;
+}
+
+/* Header banner (subtle navy & crisp surface, no loud gradients) */
+.ep-page-header {
+    background-color: var(--ep-surface);
+    border: 1px solid var(--ep-border);
+    border-left: 4px solid var(--ep-navy);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.ep-page-header h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--ep-navy);
+    margin: 0 0 0.25rem 0;
+    letter-spacing: -0.02em;
+}
+
+.ep-page-header p {
+    font-size: 0.92rem;
+    color: var(--ep-muted);
+    margin: 0;
+}
+
+/* KPI Cards */
+.ep-kpi-card {
+    background-color: var(--ep-surface);
+    border: 1px solid var(--ep-border);
+    border-radius: 12px;
+    padding: 1.05rem 1.15rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    height: 100%;
+}
+
+.ep-kpi-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ep-muted);
+    margin-bottom: 0.35rem;
+}
+
+.ep-kpi-value {
+    font-size: 1.7rem;
+    font-weight: 700;
+    color: var(--ep-navy);
+    line-height: 1.15;
+}
+
+.ep-kpi-sub {
+    font-size: 0.78rem;
+    color: var(--ep-teal);
+    margin-top: 0.35rem;
+}
+
+/* Feature & Governance Cards */
+.ep-card {
+    background-color: var(--ep-surface);
+    border: 1px solid var(--ep-border);
+    border-radius: 12px;
+    padding: 1.15rem 1.25rem;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    margin-bottom: 0.85rem;
+}
+
+.ep-card h4 {
+    color: var(--ep-navy);
+    font-size: 1rem;
+    font-weight: 650;
+    margin: 0 0 0.4rem 0;
+}
+
+.ep-card p {
+    color: #334155;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 0;
+}
+
+/* Badges */
+.ep-badge {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid transparent;
+}
+
+.ep-badge-blue {
+    background-color: var(--ep-blue-soft);
+    color: var(--ep-blue);
+    border-color: #BFDBFE;
+}
+
+.ep-badge-teal {
+    background-color: var(--ep-teal-soft);
+    color: var(--ep-teal);
+    border-color: #99F6E4;
+}
+
+.ep-badge-amber {
+    background-color: #FFFBEB;
+    color: #B45309;
+    border-color: #FDE68A;
+}
+
+.ep-badge-slate {
+    background-color: #F1F5F9;
+    color: #334155;
+    border-color: #CBD5E1;
+}
+
+/* Persistent Disclaimer Footer */
+.ep-disclaimer {
+    background-color: #F1F5F9;
+    border: 1px solid #CBD5E1;
+    border-left: 3px solid var(--ep-teal);
+    border-radius: 8px;
+    padding: 0.7rem 1rem;
+    font-size: 0.8rem;
+    color: #334155;
+    margin-top: 1.5rem;
+}
+
+/* Source citation card */
+.ep-source-box {
+    background-color: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-left: 3px solid var(--ep-blue);
+    border-radius: 8px;
+    padding: 0.75rem 0.95rem;
+    margin-bottom: 0.55rem;
+    font-size: 0.85rem;
+}

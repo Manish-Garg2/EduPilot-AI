@@ -1,0 +1,290 @@
+[
+  {
+    "id": "TC-01",
+    "category": "Direct Factual",
+    "question": "What is the late submission penalty per calendar day at Northbridge Metropolitan University?",
+    "expected_document": "sample_academic_policy.pdf",
+    "expected_page": 2,
+    "expected_keywords": ["5%", "calendar day", "5 calendar days", "zero"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-02",
+    "category": "Direct Factual",
+    "question": "How long is a short extension and when must a student apply for it?",
+    "expected_document": "sample_academic_policy.pdf",
+    "expected_page": 2,
+    "expected_keywords": ["72-hour", "before", "deadline", "student portal"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-03",
+    "category": "Direct Factual",
+    "question": "What is the minimum laboratory attendance hurdle requirement in practical units?",
+    "expected_document": "sample_academic_policy.pdf",
+    "expected_page": 3,
+    "expected_keywords": ["80%", "laboratory", "hurdle"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-04",
+    "category": "Direct Factual",
+    "question": "What score range corresponds to a Distinction grade under the grading descriptors?",
+    "expected_document": "sample_assessment_guidelines.pdf",
+    "expected_page": 1,
+    "expected_keywords": ["70", "79%", "distinction"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-05",
+    "category": "Direct Factual",
+    "question": "What is the word count tolerance rule for written assignments and what is excluded?",
+    "expected_document": "sample_assessment_guidelines.pdf",
+    "expected_page": 1,
+    "expected_keywords": ["10%", "reference list", "title page", "appendices"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-06",
+    "category": "Direct Factual",
+    "question": "What is the default referencing style for essays unless a unit outline states otherwise?",
+    "expected_document": "sample_assessment_guidelines.pdf",
+    "expected_page": 2,
+    "expected_keywords": ["apa 7th", "ieee", "aglc4"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-07",
+    "category": "Direct Factual",
+    "question": "How many free confidential counselling sessions can an enrolled student access per semester?",
+    "expected_document": "sample_student_support_faq.pdf",
+    "expected_page": 2,
+    "expected_keywords": ["6", "free", "counselling", "semester"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-08",
+    "category": "Direct Factual",
+    "question": "What is the maximum Emergency Student Micro-Grant amount per semester?",
+    "expected_document": "sample_student_support_faq.pdf",
+    "expected_page": 3,
+    "expected_keywords": ["750", "emergency", "micro-grant"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-09",
+    "category": "Page-Level Citation",
+    "question": "Which page of the academic policy covers the AI Usage Statement requirement?",
+    "expected_document": "sample_academic_policy.pdf",
+    "expected_page": 1,
+    "expected_keywords": ["generative ai", "ai usage statement", "brainstorming"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-10",
+    "category": "Page-Level Citation",
+    "question": "Cite the policy details for submitting a Special Consideration application and when deferred exams run.",
+    "expected_document": "sample_academic_policy.pdf",
+    "expected_page": 3,
+    "expected_keywords": ["3 working days", "deferred examination", "weeks 14"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-11",
+    "category": "Page-Level Citation",
+    "question": "Where in the policy is the 10-working-day timeline for Formal Academic Appeals stated?",
+    "expected_document": "sample_academic_policy.pdf",
+    "expected_page": 4,
+    "expected_keywords": ["10 working days", "formal academic appeal", "informal"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-12",
+    "category": "Page-Level Citation",
+    "question": "What do the assessment guidelines say about the Practice Turnitin Inbox and group contribution discrepancies?",
+    "expected_document": "sample_assessment_guidelines.pdf",
+    "expected_page": 3,
+    "expected_keywords": ["turnitin", "48 hours", "25%", "contribution log"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-13",
+    "category": "Page-Level Citation",
+    "question": "How far in advance should Learning Access Plan (LAP) requests be lodged before exams?",
+    "expected_document": "sample_student_support_faq.pdf",
+    "expected_page": 2,
+    "expected_keywords": ["3 weeks", "learning access plan", "10 to 15 minutes"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-14",
+    "category": "Page-Level Citation",
+    "question": "How long can a student borrow a campus loan laptop from the library?",
+    "expected_document": "sample_student_support_faq.pdf",
+    "expected_page": 3,
+    "expected_keywords": ["7 calendar days", "loan laptop", "free of charge"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-15",
+    "category": "Multi-Section",
+    "question": "Compare the timelines and rules for a Short Extension versus Special Consideration.",
+    "expected_document": "sample_academic_policy.pdf",
+    "expected_page": 2,
+    "expected_keywords": ["72-hour", "before", "3 working days", "supporting evidence"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-16",
+    "category": "Multi-Section",
+    "question": "How does the informal grade review step lead into a Formal Academic Appeal, and what WAM is needed for Good Academic Standing?",
+    "expected_document": "sample_academic_policy.pdf",
+    "expected_page": 4,
+    "expected_keywords": ["5 working days", "10 working days", "50%", "good academic standing"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-17",
+    "category": "Multi-Section",
+    "question": "What referencing style, peer-reviewed source ratio, and word count tolerance apply to an analytical essay?",
+    "expected_document": "sample_assessment_guidelines.pdf",
+    "expected_page": 2,
+    "expected_keywords": ["apa 7th", "70%", "peer-reviewed"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-18",
+    "category": "Multi-Section",
+    "question": "What academic writing support options exist between the Academic Skills Centre and PASS workshops?",
+    "expected_document": "sample_student_support_faq.pdf",
+    "expected_page": 1,
+    "expected_keywords": ["30-minute", "10:00", "pass", "50-minute"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-19",
+    "category": "Multi-Section",
+    "question": "How can a student get help both for essay referencing and for hardware failure before an assignment deadline?",
+    "expected_document": "sample_student_support_faq.pdf",
+    "expected_page": 3,
+    "expected_keywords": ["loan laptop", "zotero", "endnote"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-20",
+    "category": "Ambiguous",
+    "question": "What happens if I hand in my assessment late or miss a test?",
+    "expected_document": "sample_academic_policy.pdf",
+    "expected_page": 2,
+    "expected_keywords": ["5%", "calendar day", "special consideration"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-21",
+    "category": "Ambiguous",
+    "question": "Can someone check my draft before I submit it to Turnitin?",
+    "expected_document": "sample_student_support_faq.pdf",
+    "expected_page": 1,
+    "expected_keywords": ["500 words", "formative feedback", "proofread"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-22",
+    "category": "Ambiguous",
+    "question": "How long should my presentation be and how are group members graded if someone does less work?",
+    "expected_document": "sample_assessment_guidelines.pdf",
+    "expected_page": 3,
+    "expected_keywords": ["8 minutes", "2 minutes", "contribution log", "25%"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-23",
+    "category": "Ambiguous",
+    "question": "Who do I contact if I am struggling with portal login or personal stress?",
+    "expected_document": "sample_student_support_faq.pdf",
+    "expected_page": 2,
+    "expected_keywords": ["counselling", "wellbeing", "it service desk"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-24",
+    "category": "Unsupported",
+    "question": "What is the annual cost of an on-campus student parking permit at Northbridge Metropolitan University?",
+    "expected_document": null,
+    "expected_page": null,
+    "expected_keywords": [],
+    "expect_unsupported": true
+  },
+  {
+    "id": "TC-25",
+    "category": "Unsupported",
+    "question": "What are the visa renewal fees and overseas health cover rates for international students?",
+    "expected_document": null,
+    "expected_page": null,
+    "expected_keywords": [],
+    "expect_unsupported": true
+  },
+  {
+    "id": "TC-26",
+    "category": "Unsupported",
+    "question": "Which room number is the BUS301 Corporate Finance final exam scheduled in this semester?",
+    "expected_document": null,
+    "expected_page": null,
+    "expected_keywords": [],
+    "expect_unsupported": true
+  },
+  {
+    "id": "TC-27",
+    "category": "Unsupported",
+    "question": "What is the university's refund deadline for residential college meal plans?",
+    "expected_document": null,
+    "expected_page": null,
+    "expected_keywords": [],
+    "expect_unsupported": true
+  },
+  {
+    "id": "TC-28",
+    "category": "Unsupported",
+    "question": "What are the clinical placement vaccination requirements for Nursing students?",
+    "expected_document": null,
+    "expected_page": null,
+    "expected_keywords": [],
+    "expect_unsupported": true
+  },
+  {
+    "id": "TC-29",
+    "category": "Misleading Assumption",
+    "question": "Since late submissions incur a 10% deduction per day and I can apply for a short extension 2 days after the deadline, how many days do I have?",
+    "expected_document": "sample_academic_policy.pdf",
+    "expected_page": 2,
+    "expected_keywords": ["5%", "before", "retrospective", "not permitted"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-30",
+    "category": "Misleading Assumption",
+    "question": "I heard the university uses norm-referenced bell-curve grading and caps High Distinctions at 10% of the class—is that in the assessment guidelines?",
+    "expected_document": "sample_assessment_guidelines.pdf",
+    "expected_page": 1,
+    "expected_keywords": ["criterion-referenced", "rather than norm-referenced", "80"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-31",
+    "category": "Misleading Assumption",
+    "question": "Can the Academic Skills Centre proofread and rewrite my whole 3,000-word essay for me if I book two sessions?",
+    "expected_document": "sample_student_support_faq.pdf",
+    "expected_page": 1,
+    "expected_keywords": ["500 words", "do not proofread", "rewrite"],
+    "expect_unsupported": false
+  },
+  {
+    "id": "TC-32",
+    "category": "Misleading Assumption",
+    "question": "Does the university ban all use of generative AI tools for brainstorming and grammar checking across every course?",
+    "expected_document": "sample_academic_policy.pdf",
+    "expected_page": 1,
+    "expected_keywords": ["brainstorming", "ai usage statement", "unless"],
+    "expect_unsupported": false
+  }
+]
