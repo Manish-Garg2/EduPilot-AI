@@ -29,8 +29,9 @@ def utc_now_iso() -> str:
 class DatabaseManager:
     """Manages SQLite connections, schema initialisation, and domain queries."""
 
-    def __init__(self, db_path: Path | str) -> None:
+    def __init__(self, db_path: Path | str, public_demo_mode: bool = False) -> None:
         self.db_path = Path(db_path)
+        self.public_demo_mode = bool(public_demo_mode)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.init_db()
 
@@ -246,6 +247,8 @@ class DatabaseManager:
             return bool(row and row["cnt"] > 0)
 
     def clear_synthetic_telemetry(self) -> None:
+        if self.public_demo_mode:
+            raise PermissionError("Telemetry modification is disabled in Public Demo Mode.")
         with self.get_connection() as conn:
             conn.execute("DELETE FROM feedback WHERE is_synthetic = 1")
             conn.execute("DELETE FROM query_logs WHERE is_synthetic = 1")
@@ -370,6 +373,8 @@ class DatabaseManager:
     # Governance Settings (Non-secret settings only!)
     # ------------------------------------------------------------------
     def set_setting(self, key: str, value: Any) -> None:
+        if self.public_demo_mode:
+            raise PermissionError("Global settings cannot be modified in Public Demo Mode.")
         lowered = key.lower()
         if any(secret_word in lowered for secret_word in ("key", "secret", "token", "password")):
             raise ValueError("Secrets or API keys must never be stored in SQLite.")

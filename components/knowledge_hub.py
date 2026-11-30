@@ -2,17 +2,16 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import Optional
 
-import pandas as pd
 import streamlit as st
 
 from config.settings import AppConfig
 from database.db import DatabaseManager
-from scripts.generate_sample_pdfs import generate_all_sample_pdfs
 from services.document_processor import DocumentProcessor
 from services.evaluation_service import EvaluationService
 from services.rag_service import RAGService
+from services.rate_limiter import SessionRateLimiter
 
 
 def render_knowledge_hub(
@@ -21,6 +20,7 @@ def render_knowledge_hub(
     doc_processor: DocumentProcessor,
     rag_service: RAGService,
     eval_service: EvaluationService,
+    rate_limiter: Optional[SessionRateLimiter] = None,
 ) -> None:
     """Render the Knowledge Hub document management and RAG evaluation interface."""
     st.markdown(
@@ -34,6 +34,13 @@ def render_knowledge_hub(
         unsafe_allow_html=True,
     )
 
+    if config.public_demo_mode:
+        st.info(
+            "🔒 **Public Demo Mode (Read-Only):** Public document uploads, deletion, and "
+            "reprocessing are disabled to protect shared demonstration storage. All synthetic "
+            "university policy documents remain searchable."
+        )
+
     tab_docs, tab_eval, tab_retrieve = st.tabs(
         ["📄 Document Library & Ingestion", "🧪 RAG Evaluation Suite", "🔍 Retrieval Inspector"]
     )
@@ -46,32 +53,38 @@ def render_knowledge_hub(
 
         with left_col:
             st.subheader("Upload Institutional Documents")
-            uploaded_files = st.file_uploader(
-                f"Supported formats: {', '.join(t.upper() for t in config.supported_file_types)} "
-                f"(Max {config.max_file_size_mb} MB per file)",
-                type=config.supported_file_types,
-                accept_multiple_files=True,
-                key="kh_uploader",
-            )
-            if uploaded_files:
-                if st.button("Ingest Uploaded Files", type="primary"):
-                    for up in uploaded_files:
-                        raw = up.getvalue()
-                        with st.spinner(f"Processing '{up.name}'..."):
-                            res = doc_processor.ingest_bytes(
-                                filename=up.name,
-                                raw_bytes=raw,
-                                is_sample=False,
-                                chunk_size=config.chunk_size,
-                                chunk_overlap=config.chunk_overlap,
-                            )
-                        if res.success:
-                            st.success(res.message)
-                        elif res.is_duplicate:
-                            st.warning(res.message)
-                        else:
-                            st.error(res.message)
-                    st.rerun()
+            if not config.can_upload_documents():
+                st.warning(
+                    "Document uploads are disabled in **Public Demo Mode**. "
+                    "Clone and run EduPilot AI locally to upload your own PDF, DOCX, TXT, or MD files."
+                )
+            else:
+                uploaded_files = st.file_uploader(
+                    f"Supported formats: {', '.join(t.upper() for t in config.supported_file_types)} "
+                    f"(Max {config.max_file_size_mb} MB per file)",
+                    type=config.supported_file_types,
+                    accept_multiple_files=True,
+                    key="kh_uploader",
+                )
+                if uploaded_files:
+                    if st.button("Ingest Uploaded Files", type="primary"):
+                        for up in uploaded_files:
+                            raw = up.getvalue()
+                            with st.spinner(f"Processing '{up.name}'..."):
+                                res = doc_processor.ingest_bytes(
+                                    filename=up.name,
+                                    raw_bytes=raw,
+                                    is_sample=False,
+                                    chunk_size=config.chunk_size,
+                                    chunk_overlap=config.chunk_overlap,
+                                )
+                            if res.success:
+                                st.success(res.message)
+                            elif res.is_duplicate:
+                                st.warning(res.message)
+                            else:
+                                st.error(res.message)
+                        st.rerun()
 
         with right_col:
             st.subheader("Sample Demonstration Knowledge Base")
@@ -87,18 +100,8 @@ def render_knowledge_hub(
                 unsafe_allow_html=True,
             )
             if st.button("📥 Load Sample Knowledge Base", use_container_width=True):
-                with st.spinner("Generating & indexing synthetic sample PDFs..."):
-                    sample_paths = generate_all_sample_pdfs(config.sample_data_dir)
-                    results = []
-                    for p in sample_paths:
-                        res = doc_processor.ingest_bytes(
-                            filename=p.name,
-                            raw_bytes=p.read_bytes(),
-                            is_sample=True,
-                            chunk_size=config.chunk_size,
-                            chunk_overlap=config.chunk_overlap,
-                        )
-                        results.append(res)
+                with st.spinner("Verifying & indexing synthetic sample PDFs..."):
+                    results = doc_processor.ensure_sample_knowledge_base()
                 successes = sum(1 for r in results if r.success)
                 dupes = sum(1 for r in results if r.is_duplicate)
                 st.info(f"Sample load complete: {successes} newly ingested, {dupes} already indexed.")
@@ -120,6 +123,7 @@ def render_knowledge_hub(
                 "Upload a document or click **Load Sample Knowledge Base** above."
             )
         else:
+            is_locked = not config.can_delete_documents()
             for d in docs:
                 doc_id = int(d["id"])
                 size_kb = round(int(d["file_size_bytes"]) / 1024.0, 1)
@@ -141,7 +145,13 @@ def render_knowledge_hub(
                     with c_actions:
                         b1, b2 = st.columns(2)
                         with b1:
-                            if st.button("🔄", key=f"reproc_{doc_id}", help="Reprocess with current chunk settings", use_container_width=True):
+                            if st.button(
+                                "🔄",
+                                key=f"reproc_{doc_id}",
+                                help="Disabled in Public Demo Mode" if is_locked else "Reprocess with current chunk settings",
+                                disabled=is_locked,
+                                use_container_width=True,
+                            ):
                                 with st.spinner(f"Reprocessing {d['filename']}..."):
                                     r = doc_processor.reprocess_document(
                                         doc_id,
@@ -154,7 +164,13 @@ def render_knowledge_hub(
                                     st.error(r.message)
                                 st.rerun()
                         with b2:
-                            if st.button("🗑️", key=f"del_{doc_id}", help="Delete document and vector embeddings", use_container_width=True):
+                            if st.button(
+                                "🗑️",
+                                key=f"del_{doc_id}",
+                                help="Disabled in Public Demo Mode" if is_locked else "Delete document and vector embeddings",
+                                disabled=is_locked,
+                                use_container_width=True,
+                            ):
                                 ok, msg = doc_processor.delete_document(doc_id)
                                 if ok:
                                     st.success(msg)
@@ -185,10 +201,17 @@ def render_knowledge_hub(
                 key="eval_cats",
             )
         with ec2:
-            st.metric("Test Cases Loaded", len([c for c in test_cases if c["category"] in selected_cats]))
+            filtered_cases = [c for c in test_cases if c["category"] in selected_cats]
+            st.metric("Test Cases Loaded", len(filtered_cases))
         with ec3:
             st.markdown("<div style='padding-top:1.35rem;'></div>", unsafe_allow_html=True)
             run_eval_btn = st.button("▶️ Run RAG Evaluation", type="primary", use_container_width=True)
+
+        if config.is_provider_configured() and config.public_demo_mode:
+            st.caption(
+                "🛡️ Public Demo Mode runs the multi-case benchmark in local Retrieval & Fallback Mode "
+                "(no live Gemini calls) to protect demonstration API quota."
+            )
 
         if db.get_document_count() == 0:
             st.warning(
@@ -197,10 +220,20 @@ def render_knowledge_hub(
             )
 
         if run_eval_btn:
-            filtered_cases = [c for c in test_cases if c["category"] in selected_cats]
             if not filtered_cases:
                 st.warning("Select at least one test category.")
             else:
+                allow_live = True
+                if config.is_provider_configured():
+                    if config.public_demo_mode:
+                        allow_live = False
+                    elif rate_limiter is not None and not rate_limiter.can_make_request(len(filtered_cases)):
+                        allow_live = False
+                        st.warning(
+                            f"Remaining per-session live quota ({rate_limiter.remaining()}) is lower than "
+                            f"{len(filtered_cases)} evaluation cases. Running in local Retrieval & Fallback Mode."
+                        )
+
                 progress_bar = st.progress(0, text="Running RAG evaluation cases...")
 
                 def _on_progress(done: int, total: int) -> None:
@@ -209,7 +242,11 @@ def render_knowledge_hub(
                 eval_output = eval_service.run_evaluation(
                     test_cases=filtered_cases,
                     progress_callback=_on_progress,
+                    persist_results=config.can_persist_telemetry(),
+                    allow_live_llm=allow_live,
+                    rate_limiter=rate_limiter if allow_live else None,
                 )
+
                 st.session_state["last_eval_output"] = eval_output
                 progress_bar.empty()
 

@@ -289,6 +289,7 @@ class RAGService:
         response_mode: str = "Detailed Learning",
         history: Optional[List[Dict[str, str]]] = None,
         log_query: bool = True,
+        force_demo_mode: bool = False,
     ) -> RAGResponse:
         """Execute end-to-end RAG query handling, grounding checks, and telemetry logging."""
         start_time = time.perf_counter()
@@ -296,6 +297,7 @@ class RAGService:
         if not cleaned_query:
             raise ValueError("Please enter a question before submitting.")
 
+        effective_log = bool(log_query) and self.config.can_persist_telemetry()
         category, topic, requires_evidence = self.classify_query(cleaned_query, response_mode)
         relevant_chunks, top_similarity = self.retrieve(cleaned_query)
 
@@ -314,7 +316,7 @@ class RAGService:
                 f"> *{INSTITUTIONAL_DISCLAIMER}*"
             )
             query_id = None
-            if log_query:
+            if effective_log:
                 query_id = self.db.insert_query_log(
                     session_id=session_id,
                     query_text=cleaned_query,
@@ -356,13 +358,14 @@ class RAGService:
             user_prompt=user_prompt,
             history=history or [],
             demo_fallback_text=demo_fallback,
+            force_demo_mode=force_demo_mode,
         )
 
         elapsed = time.perf_counter() - start_time
         cited_docs = sorted({c.document_name for c in relevant_chunks})
 
         query_id = None
-        if log_query:
+        if effective_log:
             query_id = self.db.insert_query_log(
                 session_id=session_id,
                 query_text=cleaned_query,

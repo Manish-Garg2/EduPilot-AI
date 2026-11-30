@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from typing import Optional
+
 import streamlit as st
 
 from config.settings import AppConfig, SUPPORTED_PROVIDERS
+from services.rate_limiter import SessionRateLimiter
 
 
 NAV_ITEMS = [
@@ -28,7 +31,11 @@ NAV_LABELS = {
 }
 
 
-def render_sidebar(config: AppConfig, doc_count: int) -> str:
+def render_sidebar(
+    config: AppConfig,
+    doc_count: int,
+    rate_limiter: Optional[SessionRateLimiter] = None,
+) -> str:
     """Render the deep-navy sidebar navigation and live configuration status."""
     with st.sidebar:
         st.markdown(
@@ -57,6 +64,14 @@ def render_sidebar(config: AppConfig, doc_count: int) -> str:
         provider_label = SUPPORTED_PROVIDERS.get(config.llm_provider, config.llm_provider)
         is_live = config.is_provider_configured()
         mode_text = "Live API Ready" if is_live else "Demo Mode (No API Key)"
+        access_mode = "Public Demo (Read-Only)" if config.public_demo_mode else "Local Full Access"
+
+        quota_line = ""
+        if is_live and rate_limiter is not None and rate_limiter.is_enforced():
+            quota_line = (
+                f"<div><strong>Session AI Quota:</strong> "
+                f"{rate_limiter.remaining()} / {rate_limiter.limit} left</div>"
+            )
 
         st.markdown(
             f"""
@@ -64,7 +79,9 @@ def render_sidebar(config: AppConfig, doc_count: int) -> str:
                 <div><strong>Provider:</strong> {provider_label}</div>
                 <div><strong>Model:</strong> <code>{config.active_model}</code></div>
                 <div><strong>Status:</strong> {mode_text}</div>
+                <div><strong>Mode:</strong> {access_mode}</div>
                 <div><strong>Indexed Docs:</strong> {doc_count}</div>
+                {quota_line}
             </div>
             """,
             unsafe_allow_html=True,
@@ -74,7 +91,7 @@ def render_sidebar(config: AppConfig, doc_count: int) -> str:
             """
             <div style="margin-top:1.1rem; padding:0.65rem; border-radius:8px;
                         background:rgba(255,255,255,0.05); font-size:0.72rem; color:#94A3B8;">
-                Portfolio & Demonstration Platform.<br/>
+                Portfolio &amp; Demonstration Platform.<br/>
                 Not an officially deployed university system.
             </div>
             """,

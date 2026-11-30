@@ -117,6 +117,10 @@ def render_responsible_ai(config: AppConfig, db: DatabaseManager) -> None:
 
     st.markdown("---")
     st.subheader("Governance Configuration")
+    is_read_only = not config.can_modify_settings()
+    if is_read_only:
+        st.info("🔒 **Public Demo Mode (Read-Only):** Governance settings cannot be modified by public visitors.")
+
     with st.form("governance_config_form"):
         gc1, gc2 = st.columns(2)
         with gc1:
@@ -124,18 +128,21 @@ def render_responsible_ai(config: AppConfig, db: DatabaseManager) -> None:
                 "Supported Document Formats",
                 options=SUPPORTED_FILE_TYPES,
                 default=config.supported_file_types,
+                disabled=is_read_only,
             )
             max_size = st.number_input(
                 "Maximum File Size (MB)",
                 min_value=1,
                 max_value=50,
                 value=int(config.max_file_size_mb),
+                disabled=is_read_only,
             )
             provider = st.selectbox(
                 "Configured Model Provider",
                 options=list(SUPPORTED_PROVIDERS.keys()),
                 index=list(SUPPORTED_PROVIDERS.keys()).index(config.llm_provider),
                 format_func=lambda k: SUPPORTED_PROVIDERS[k],
+                disabled=is_read_only,
             )
         with gc2:
             threshold = st.slider(
@@ -144,24 +151,30 @@ def render_responsible_ai(config: AppConfig, db: DatabaseManager) -> None:
                 max_value=0.9,
                 value=float(config.relevance_threshold),
                 step=0.05,
+                disabled=is_read_only,
             )
             retention_days = st.number_input(
                 "Telemetry Data Retention (Days)",
                 min_value=7,
                 max_value=365,
                 value=int(config.data_retention_days),
+                disabled=is_read_only,
             )
             ai_disclosure = st.checkbox(
                 "Require Visible AI Disclosure Badges",
                 value=config.ai_disclosure_enabled,
+                disabled=is_read_only,
             )
             human_review = st.checkbox(
                 "Display Human Review & Escalation Reminders",
                 value=config.human_review_reminder_enabled,
+                disabled=is_read_only,
             )
 
-        if st.form_submit_button("Save Governance Settings", type="primary"):
-            if not selected_formats:
+        if st.form_submit_button("Save Governance Settings", type="primary", disabled=is_read_only):
+            if is_read_only:
+                st.warning("Modifications are disabled in Public Demo Mode.")
+            elif not selected_formats:
                 st.error("At least one document format must remain enabled.")
             else:
                 config.supported_file_types = selected_formats
@@ -226,16 +239,20 @@ def render_settings(config: AppConfig, db: DatabaseManager) -> None:
             unsafe_allow_html=True,
         )
 
-    if st.button("🔌 Test Active Provider Connection"):
-        with st.spinner(f"Testing connection to {config.llm_provider} ({config.active_model})..."):
-            ok, msg = LLMService(config).test_connection()
-        if ok:
-            st.success(msg)
-        else:
-            st.warning(msg)
+    if not config.public_demo_mode:
+        if st.button("🔌 Test Active Provider Connection"):
+            with st.spinner(f"Testing connection to {config.llm_provider} ({config.active_model})..."):
+                ok, msg = LLMService(config).test_connection()
+            if ok:
+                st.success(msg)
+            else:
+                st.warning(msg)
 
     st.markdown("---")
     st.subheader("Model & RAG Pipeline Configuration")
+    is_read_only = not config.can_modify_settings()
+    if is_read_only:
+        st.info("🔒 **Public Demo Mode (Read-Only):** Runtime model/RAG settings and provider connection checks are locked for public visitors.")
 
     with st.form("runtime_settings_form"):
         c1, c2 = st.columns(2)
@@ -245,6 +262,7 @@ def render_settings(config: AppConfig, db: DatabaseManager) -> None:
                 options=list(SUPPORTED_PROVIDERS.keys()),
                 index=list(SUPPORTED_PROVIDERS.keys()).index(config.llm_provider),
                 format_func=lambda k: SUPPORTED_PROVIDERS[k],
+                disabled=is_read_only,
             )
             gemini_model = st.selectbox(
                 "Gemini Model",
@@ -252,6 +270,7 @@ def render_settings(config: AppConfig, db: DatabaseManager) -> None:
                 index=SUPPORTED_MODELS["gemini"].index(config.gemini_model)
                 if config.gemini_model in SUPPORTED_MODELS["gemini"]
                 else 0,
+                disabled=is_read_only,
             )
             openai_model = st.selectbox(
                 "OpenAI Model",
@@ -259,6 +278,7 @@ def render_settings(config: AppConfig, db: DatabaseManager) -> None:
                 index=SUPPORTED_MODELS["openai"].index(config.openai_model)
                 if config.openai_model in SUPPORTED_MODELS["openai"]
                 else 0,
+                disabled=is_read_only,
             )
             temperature = st.slider(
                 "Generation Temperature",
@@ -266,6 +286,7 @@ def render_settings(config: AppConfig, db: DatabaseManager) -> None:
                 max_value=1.0,
                 value=float(config.temperature),
                 step=0.05,
+                disabled=is_read_only,
             )
 
         with c2:
@@ -275,13 +296,30 @@ def render_settings(config: AppConfig, db: DatabaseManager) -> None:
                 index=SUPPORTED_EMBEDDING_MODELS.index(config.embedding_model)
                 if config.embedding_model in SUPPORTED_EMBEDDING_MODELS
                 else 0,
+                disabled=is_read_only,
             )
-            top_k = st.slider("Retrieval Top-K Chunks", min_value=1, max_value=12, value=int(config.top_k))
+            top_k = st.slider(
+                "Retrieval Top-K Chunks",
+                min_value=1,
+                max_value=12,
+                value=int(config.top_k),
+                disabled=is_read_only,
+            )
             chunk_size = st.number_input(
-                "Chunk Size (approx. tokens)", min_value=200, max_value=2000, value=int(config.chunk_size), step=50
+                "Chunk Size (approx. tokens)",
+                min_value=200,
+                max_value=2000,
+                value=int(config.chunk_size),
+                step=50,
+                disabled=is_read_only,
             )
             chunk_overlap = st.number_input(
-                "Chunk Overlap (approx. tokens)", min_value=0, max_value=400, value=int(config.chunk_overlap), step=20
+                "Chunk Overlap (approx. tokens)",
+                min_value=0,
+                max_value=400,
+                value=int(config.chunk_overlap),
+                step=20,
+                disabled=is_read_only,
             )
             relevance_threshold = st.slider(
                 "Relevance Threshold (Cosine Similarity)",
@@ -289,10 +327,13 @@ def render_settings(config: AppConfig, db: DatabaseManager) -> None:
                 max_value=0.9,
                 value=float(config.relevance_threshold),
                 step=0.05,
+                disabled=is_read_only,
             )
 
-        if st.form_submit_button("Apply Settings", type="primary"):
-            if chunk_overlap >= chunk_size:
+        if st.form_submit_button("Apply Settings", type="primary", disabled=is_read_only):
+            if is_read_only:
+                st.warning("Settings cannot be modified in Public Demo Mode.")
+            elif chunk_overlap >= chunk_size:
                 st.error("Chunk overlap must be smaller than chunk size.")
             else:
                 config.llm_provider = provider

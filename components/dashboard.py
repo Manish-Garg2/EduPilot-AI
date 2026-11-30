@@ -218,6 +218,11 @@ def render_faculty_insights(
         "conversation transcripts are **never** exposed in this dashboard. Synthetic sample "
         "records are explicitly tagged and can be toggled on or off below."
     )
+    if config.public_demo_mode:
+        st.caption(
+            "🔒 **Public Demo Mode (Read-Only):** Faculty analytics and aggregated CSV exports "
+            "are read-only for public visitors."
+        )
 
     # Filter bar
     f_col1, f_col2, f_col3, f_col4 = st.columns([1.2, 1.2, 1.3, 1.1])

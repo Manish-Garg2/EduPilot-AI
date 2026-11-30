@@ -170,6 +170,7 @@ Run the 32-case RAG Evaluation Suite directly from **University Knowledge Hub** 
 
 ## 11. Portfolio Documentation & Screenshots
 
+- **Cloud Deployment Guide:** [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
 - **Technical Case Study:** [`docs/EDUPILOT_CASE_STUDY.md`](docs/EDUPILOT_CASE_STUDY.md)
 - **Interview Preparation Guide:** [`docs/INTERVIEW_PREPARATION.md`](docs/INTERVIEW_PREPARATION.md)
 - **Application Screenshots:** [`screenshots/`](screenshots/)

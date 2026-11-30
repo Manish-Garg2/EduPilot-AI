@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Optional
+
 import streamlit as st
 
 from config.settings import AppConfig
 from services.assessment_service import AssessmentService
+from services.rate_limiter import SessionRateLimiter
 
 
 SAMPLE_INSTRUCTIONS = (
@@ -38,6 +41,7 @@ SAMPLE_DRAFT = (
 def render_assessment_feedback(
     config: AppConfig,
     assessment_service: AssessmentService,
+    rate_limiter: Optional[SessionRateLimiter] = None,
 ) -> None:
     """Render the formative Assessment Feedback Assistant page."""
     st.markdown(
@@ -94,19 +98,28 @@ def render_assessment_feedback(
         )
 
     if st.button("✨ Generate Formative Feedback", type="primary"):
-        with st.spinner("Evaluating draft alignment against supplied rubric criteria..."):
-            try:
-                result = assessment_service.evaluate_draft(
-                    instructions=instructions,
-                    rubric=rubric,
-                    draft_text=draft_text,
-                    course_name=course_name,
-                )
-                st.session_state["af_last_result"] = result
-            except ValueError as err:
-                st.error(str(err))
-            except Exception as exc:
-                st.error(f"Unexpected error during formative review: {exc}")
+        if (
+            config.is_provider_configured()
+            and rate_limiter is not None
+            and not rate_limiter.can_make_request()
+        ):
+            st.warning(rate_limiter.limit_message())
+        else:
+            with st.spinner("Evaluating draft alignment against supplied rubric criteria..."):
+                try:
+                    result = assessment_service.evaluate_draft(
+                        instructions=instructions,
+                        rubric=rubric,
+                        draft_text=draft_text,
+                        course_name=course_name,
+                    )
+                    if rate_limiter is not None and not result.is_demo_mode:
+                        rate_limiter.consume(1)
+                    st.session_state["af_last_result"] = result
+                except ValueError as err:
+                    st.error(str(err))
+                except Exception as exc:
+                    st.error(f"Unexpected error during formative review: {exc}")
 
     last_res = st.session_state.get("af_last_result")
     if last_res:

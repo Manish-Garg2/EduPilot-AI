@@ -11,9 +11,10 @@ from services.llm_service import LLMService
 
 
 def _make_cfg(tmp_path) -> AppConfig:
-    """Create an isolated AppConfig completely independent of the developer's .env file."""
+    """Create an isolated AppConfig completely independent of .env and st.secrets."""
     return AppConfig(
         env_file=None,
+        use_streamlit_secrets=False,
         data_dir=tmp_path / "data",
         uploads_dir=tmp_path / "data" / "uploads",
         chroma_dir=tmp_path / "data" / "chroma_db",

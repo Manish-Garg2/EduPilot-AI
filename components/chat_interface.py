@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from typing import Optional
+
 import streamlit as st
 
 from config.settings import AppConfig, INSTITUTIONAL_DISCLAIMER
 from services.feedback_service import FeedbackService
 from services.rag_service import RAGService
+from services.rate_limiter import SessionRateLimiter
 
 
 SUGGESTED_QUESTIONS = [
@@ -24,6 +27,7 @@ def render_chat_interface(
     rag_service: RAGService,
     feedback_service: FeedbackService,
     session_id: str,
+    rate_limiter: Optional[SessionRateLimiter] = None,
 ) -> None:
     """Render the conversational AI Study Assistant page."""
     st.markdown(
@@ -135,29 +139,33 @@ def render_chat_interface(
 
                 query_id = msg.get("query_id")
                 rated = st.session_state["feedback_given"].get(idx)
+                can_rate = rated is None and (query_id is not None or config.public_demo_mode)
                 with a2:
                     if st.button(
                         "👍 Helpful" if rated != "helpful" else "👍 Helpful ✓",
                         key=f"fb_up_{idx}",
-                        disabled=rated is not None or query_id is None,
+                        disabled=not can_rate,
                         use_container_width=True,
                     ):
-                        feedback_service.submit_feedback(query_id=query_id, rating="helpful")
+                        if not config.public_demo_mode and query_id is not None:
+                            feedback_service.submit_feedback(query_id=query_id, rating="helpful")
                         st.session_state["feedback_given"][idx] = "helpful"
                         st.rerun()
                 with a3:
                     if st.button(
                         "👎 Unhelpful" if rated != "unhelpful" else "👎 Unhelpful ✓",
                         key=f"fb_down_{idx}",
-                        disabled=rated is not None or query_id is None,
+                        disabled=not can_rate,
                         use_container_width=True,
                     ):
-                        feedback_service.submit_feedback(query_id=query_id, rating="unhelpful")
+                        if not config.public_demo_mode and query_id is not None:
+                            feedback_service.submit_feedback(query_id=query_id, rating="unhelpful")
                         st.session_state["feedback_given"][idx] = "unhelpful"
                         st.rerun()
                 with a4:
                     if rated:
-                        st.caption(f"Feedback recorded ({rated}). Thank you.")
+                        scope_note = " (demo session only)" if config.public_demo_mode else ""
+                        st.caption(f"Feedback recorded ({rated}){scope_note}. Thank you.")
 
                 if st.session_state["copy_visible"].get(idx):
                     st.caption("Copyable response text (use top-right copy icon):")
@@ -168,57 +176,70 @@ def render_chat_interface(
     active_prompt = queued_prompt or user_input
 
     if active_prompt:
-        st.session_state["chat_messages"].append({"role": "user", "content": active_prompt})
+        if (
+            config.is_provider_configured()
+            and rate_limiter is not None
+            and not rate_limiter.can_make_request()
+        ):
+            st.warning(rate_limiter.limit_message())
+        else:
+            st.session_state["chat_messages"].append({"role": "user", "content": active_prompt})
 
-        with st.spinner("Retrieving evidence and generating response..."):
-            try:
-                history_for_llm = [
-                    {"role": m["role"], "content": m["content"]}
-                    for m in st.session_state["chat_messages"][:-1]
-                ]
-                rag_result = rag_service.answer_question(
-                    query=active_prompt,
-                    session_id=session_id,
-                    response_mode=response_mode,
-                    history=history_for_llm,
-                    log_query=True,
-                )
-                serialized_sources = [
-                    {
-                        "document_name": s.document_name,
-                        "page_number": s.page_number,
-                        "text": s.text,
-                        "similarity_score": s.similarity_score,
-                    }
-                    for s in rag_result.sources
-                ]
-                st.session_state["chat_messages"].append(
-                    {
-                        "role": "assistant",
-                        "content": rag_result.answer,
-                        "sources": serialized_sources,
-                        "query_id": rag_result.query_id,
-                        "supported_status": rag_result.supported_status,
-                        "response_mode": response_mode,
-                        "response_time": rag_result.response_time,
-                        "is_demo_mode": rag_result.is_demo_mode,
-                        "error": rag_result.error,
-                    }
-                )
-            except Exception as exc:
-                st.session_state["chat_messages"].append(
-                    {
-                        "role": "assistant",
-                        "content": f"⚠️ Unable to process your request safely: {exc}",
-                        "sources": [],
-                        "query_id": None,
-                        "supported_status": "insufficient_evidence",
-                        "response_mode": response_mode,
-                        "response_time": 0.0,
-                        "is_demo_mode": True,
-                    }
-                )
-        st.rerun()
+            with st.spinner("Retrieving evidence and generating response..."):
+                try:
+                    history_for_llm = [
+                        {"role": m["role"], "content": m["content"]}
+                        for m in st.session_state["chat_messages"][:-1]
+                    ]
+                    rag_result = rag_service.answer_question(
+                        query=active_prompt,
+                        session_id=session_id,
+                        response_mode=response_mode,
+                        history=history_for_llm,
+                        log_query=config.can_persist_telemetry(),
+                    )
+                    if (
+                        rate_limiter is not None
+                        and not rag_result.is_demo_mode
+                        and rag_result.supported_status != "insufficient_evidence"
+                    ):
+                        rate_limiter.consume(1)
+                    serialized_sources = [
+                        {
+                            "document_name": s.document_name,
+                            "page_number": s.page_number,
+                            "text": s.text,
+                            "similarity_score": s.similarity_score,
+                        }
+                        for s in rag_result.sources
+                    ]
+                    st.session_state["chat_messages"].append(
+                        {
+                            "role": "assistant",
+                            "content": rag_result.answer,
+                            "sources": serialized_sources,
+                            "query_id": rag_result.query_id,
+                            "supported_status": rag_result.supported_status,
+                            "response_mode": response_mode,
+                            "response_time": rag_result.response_time,
+                            "is_demo_mode": rag_result.is_demo_mode,
+                            "error": rag_result.error,
+                        }
+                    )
+                except Exception as exc:
+                    st.session_state["chat_messages"].append(
+                        {
+                            "role": "assistant",
+                            "content": f"⚠️ Unable to process your request safely: {exc}",
+                            "sources": [],
+                            "query_id": None,
+                            "supported_status": "insufficient_evidence",
+                            "response_mode": response_mode,
+                            "response_time": 0.0,
+                            "is_demo_mode": True,
+                        }
+                    )
+            st.rerun()
 
     st.markdown(
         f'<div class="ep-disclaimer">{INSTITUTIONAL_DISCLAIMER}</div>',

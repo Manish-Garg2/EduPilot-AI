@@ -44,6 +44,7 @@ class LLMService:
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
         demo_fallback_text: Optional[str] = None,
+        force_demo_mode: bool = False,
     ) -> LLMResult:
         """Generate a response using the configured LLM provider or Demo Mode."""
         provider = self.config.llm_provider.lower()
@@ -51,7 +52,7 @@ class LLMService:
         temp = self.config.temperature if temperature is None else float(temperature)
         max_out = self.config.max_output_tokens if max_tokens is None else int(max_tokens)
 
-        api_key = self.config.get_api_key(provider)
+        api_key = None if force_demo_mode else self.config.get_api_key(provider)
         if not api_key:
             fallback = demo_fallback_text or (
                 "**[Demo Mode — No Live LLM API Key Configured]**\n\n"
@@ -187,6 +188,14 @@ class LLMService:
                 system_instruction=system_prompt,
                 temperature=temperature,
                 max_output_tokens=max_tokens,
+                http_options=types.HttpOptions(
+                    timeout=25_000,
+                    retry_options=types.HttpRetryOptions(
+                        attempts=2,
+                        initial_delay=0.5,
+                        max_delay=2.0,
+                    ),
+                ),
             ),
         )
         return (response.text or "").strip()

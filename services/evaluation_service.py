@@ -12,6 +12,7 @@ import pandas as pd
 from config.settings import AppConfig
 from database.db import DatabaseManager
 from services.rag_service import RAGService
+from services.rate_limiter import SessionRateLimiter
 
 
 class EvaluationService:
@@ -38,12 +39,16 @@ class EvaluationService:
         self,
         test_cases: Optional[List[Dict[str, Any]]] = None,
         progress_callback: Optional[Callable[[int, int], None]] = None,
+        persist_results: bool = True,
+        allow_live_llm: bool = True,
+        rate_limiter: Optional[SessionRateLimiter] = None,
     ) -> Dict[str, Any]:
         """Run evaluation suite without contaminating live student analytics logs."""
         cases = test_cases if test_cases is not None else self.load_test_cases()
         if not cases:
             raise ValueError("No evaluation test cases found in evaluation/test_cases.json.")
 
+        effective_persist = bool(persist_results) and self.rag_service.config.can_persist_telemetry()
         run_id = f"eval-{uuid.uuid4().hex[:8]}"
         rows: List[Dict[str, Any]] = []
         total = len(cases)
@@ -57,13 +62,25 @@ class EvaluationService:
             expected_keywords = [k.lower() for k in case.get("expected_keywords", [])]
             expect_unsupported = bool(case.get("expect_unsupported", False))
 
+            case_allow_live = bool(allow_live_llm)
+            if case_allow_live and rate_limiter is not None and not rate_limiter.can_make_request(1):
+                case_allow_live = False
+
             # Evaluate RAG pipeline (log_query=False so eval doesn't pollute student insights)
             rag_out = self.rag_service.answer_question(
                 query=question,
                 session_id=f"eval-{run_id}",
                 response_mode="Detailed Learning",
                 log_query=False,
+                force_demo_mode=not case_allow_live,
             )
+
+            if (
+                rate_limiter is not None
+                and not rag_out.is_demo_mode
+                and rag_out.supported_status != "insufficient_evidence"
+            ):
+                rate_limiter.consume(1)
 
             retrieved_docs = [s.document_name for s in rag_out.sources]
             retrieved_pages = [(s.document_name, int(s.page_number)) for s in rag_out.sources]
@@ -124,18 +141,19 @@ class EvaluationService:
             mode_tag = "Demo Mode" if rag_out.is_demo_mode else "Live LLM"
             groundedness_review = f"Requires Human Review ({mode_tag})"
 
-            self.db.insert_evaluation_result(
-                run_id=run_id,
-                test_case_id=case_id,
-                category=category,
-                retrieval_result=retrieval_result,
-                retrieval_relevance_score=relevance_score,
-                context_coverage_score=coverage_score,
-                citation_result=citation_result,
-                unsupported_handling_result=unsupported_result,
-                groundedness_review=groundedness_review,
-                response_time=rag_out.response_time,
-            )
+            if effective_persist:
+                self.db.insert_evaluation_result(
+                    run_id=run_id,
+                    test_case_id=case_id,
+                    category=category,
+                    retrieval_result=retrieval_result,
+                    retrieval_relevance_score=relevance_score,
+                    context_coverage_score=coverage_score,
+                    citation_result=citation_result,
+                    unsupported_handling_result=unsupported_result,
+                    groundedness_review=groundedness_review,
+                    response_time=rag_out.response_time,
+                )
 
             rows.append(
                 {
@@ -161,7 +179,8 @@ class EvaluationService:
 
         df = pd.DataFrame(rows)
         csv_path = self.config.evaluation_dir / "evaluation_results.csv"
-        df.to_csv(csv_path, index=False)
+        if effective_persist:
+            df.to_csv(csv_path, index=False)
 
         supported_df = df[df["expected_document"] != "None (Unsupported)"]
         unsupported_df = df[df["expected_document"] == "None (Unsupported)"]

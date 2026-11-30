@@ -1,8 +1,9 @@
 """Application configuration and environment management for EduPilot AI.
 
 Security Note:
-    API keys are loaded exclusively from environment variables / `.env` and are
-    NEVER stored in SQLite, logged, or exposed in UI components.
+    API keys are loaded exclusively from environment variables, `.env`, or
+    Streamlit secrets (`st.secrets`), and are NEVER stored in SQLite, logged,
+    or exposed in UI components.
 """
 
 from __future__ import annotations
@@ -10,11 +11,11 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from dotenv import dotenv_values
 
-# Resolve project root directory
+# Resolve project root directory portably across OSes
 BASE_DIR = Path(__file__).resolve().parent.parent
 ENV_PATH = BASE_DIR / ".env"
 
@@ -59,14 +60,42 @@ INSTITUTIONAL_DISCLAIMER = (
 )
 
 
-def _read_setting(name: str, env_values: Dict[str, Optional[str]], default: str) -> str:
-    """Resolve non-secret setting from OS environment first, then env_values, then default."""
+def _read_streamlit_secrets() -> Dict[str, Any]:
+    """Safely read secrets from Streamlit's `st.secrets` without raising outside Streamlit."""
+    try:
+        import streamlit as st
+
+        secrets_obj = getattr(st, "secrets", None)
+        if secrets_obj is None:
+            return {}
+        collected: Dict[str, Any] = {}
+        for k, v in secrets_obj.items():
+            if isinstance(v, dict):
+                for sub_k, sub_v in v.items():
+                    collected.setdefault(str(sub_k), sub_v)
+            else:
+                collected[str(k)] = v
+        return collected
+    except Exception:
+        return {}
+
+
+def _read_setting(
+    name: str,
+    env_values: Dict[str, Optional[str]],
+    st_secrets: Dict[str, Any],
+    default: str,
+) -> str:
+    """Resolve non-secret setting from OS env -> env_file -> st.secrets -> default."""
     raw = os.getenv(name)
     if raw is not None and raw.strip():
         return raw.strip()
     file_val = env_values.get(name)
     if file_val is not None and str(file_val).strip():
         return str(file_val).strip()
+    secret_val = st_secrets.get(name)
+    if secret_val is not None and str(secret_val).strip():
+        return str(secret_val).strip()
     return default
 
 
@@ -84,6 +113,15 @@ def _parse_float(raw: str, default: float) -> float:
         return default
 
 
+def _parse_bool(raw: str, default: bool = False) -> bool:
+    val = str(raw).strip().lower()
+    if val in {"1", "true", "yes", "on"}:
+        return True
+    if val in {"0", "false", "no", "off"}:
+        return False
+    return default
+
+
 @dataclass
 class AppConfig:
     """Central configuration dataclass for EduPilot AI."""
@@ -92,10 +130,11 @@ class AppConfig:
     app_tagline: str = "Intelligent Academic Support. Powered by Evidence."
     app_version: str = "1.0.0"
 
-    # Optional .env file path (set to None in isolated unit tests)
+    # Optional .env file path and Streamlit secrets toggle (isolated unit tests can disable both)
     env_file: Optional[Path] = field(default_factory=lambda: ENV_PATH)
+    use_streamlit_secrets: bool = True
 
-    # Directory & storage paths
+    # Directory & storage paths (relative to BASE_DIR; portable across Linux/Windows)
     base_dir: Path = BASE_DIR
     data_dir: Path = field(default_factory=lambda: BASE_DIR / "data")
     uploads_dir: Path = field(default_factory=lambda: BASE_DIR / "data" / "uploads")
@@ -105,7 +144,7 @@ class AppConfig:
     evaluation_dir: Path = field(default_factory=lambda: BASE_DIR / "evaluation")
     assets_dir: Path = field(default_factory=lambda: BASE_DIR / "assets")
 
-    # LLM configuration (None sentinels allow clean OS env + env_file resolution in __post_init__)
+    # LLM configuration
     llm_provider: Optional[str] = None
     gemini_model: Optional[str] = None
     openai_model: Optional[str] = None
@@ -120,6 +159,10 @@ class AppConfig:
     relevance_threshold: Optional[float] = None
     chroma_collection_name: str = "edupilot_knowledge_base"
 
+    # Public demo & quota protection
+    public_demo_mode: Optional[bool] = None
+    session_llm_limit: Optional[int] = None
+
     # Governance & upload constraints
     supported_file_types: List[str] = field(default_factory=lambda: list(SUPPORTED_FILE_TYPES))
     max_file_size_mb: Optional[int] = None
@@ -132,11 +175,19 @@ class AppConfig:
             return dotenv_values(self.env_file)
         return {}
 
+    def _load_st_secrets(self) -> Dict[str, Any]:
+        if not self.use_streamlit_secrets:
+            return {}
+        return _read_streamlit_secrets()
+
     def __post_init__(self) -> None:
         env_vals = self._load_env_file_values()
+        st_secrets = self._load_st_secrets()
 
         if self.llm_provider is None:
-            self.llm_provider = _read_setting("EDUPILOT_LLM_PROVIDER", env_vals, "gemini").lower()
+            self.llm_provider = _read_setting(
+                "EDUPILOT_LLM_PROVIDER", env_vals, st_secrets, "gemini"
+            ).lower()
         else:
             self.llm_provider = self.llm_provider.strip().lower()
 
@@ -144,28 +195,58 @@ class AppConfig:
             self.llm_provider = "gemini"
 
         if self.gemini_model is None:
-            self.gemini_model = _read_setting("EDUPILOT_GEMINI_MODEL", env_vals, DEFAULT_GEMINI_MODEL)
+            self.gemini_model = _read_setting(
+                "EDUPILOT_GEMINI_MODEL", env_vals, st_secrets, DEFAULT_GEMINI_MODEL
+            )
         if self.openai_model is None:
-            self.openai_model = _read_setting("EDUPILOT_OPENAI_MODEL", env_vals, DEFAULT_OPENAI_MODEL)
+            self.openai_model = _read_setting(
+                "EDUPILOT_OPENAI_MODEL", env_vals, st_secrets, DEFAULT_OPENAI_MODEL
+            )
         if self.temperature is None:
-            self.temperature = _parse_float(_read_setting("EDUPILOT_TEMPERATURE", env_vals, "0.2"), 0.2)
+            self.temperature = _parse_float(
+                _read_setting("EDUPILOT_TEMPERATURE", env_vals, st_secrets, "0.2"), 0.2
+            )
 
         if self.embedding_model is None:
-            self.embedding_model = _read_setting("EDUPILOT_EMBEDDING_MODEL", env_vals, "all-MiniLM-L6-v2")
+            self.embedding_model = _read_setting(
+                "EDUPILOT_EMBEDDING_MODEL", env_vals, st_secrets, "all-MiniLM-L6-v2"
+            )
         if self.chunk_size is None:
-            self.chunk_size = _parse_int(_read_setting("EDUPILOT_CHUNK_SIZE", env_vals, "800"), 800)
+            self.chunk_size = _parse_int(
+                _read_setting("EDUPILOT_CHUNK_SIZE", env_vals, st_secrets, "800"), 800
+            )
         if self.chunk_overlap is None:
-            self.chunk_overlap = _parse_int(_read_setting("EDUPILOT_CHUNK_OVERLAP", env_vals, "120"), 120)
+            self.chunk_overlap = _parse_int(
+                _read_setting("EDUPILOT_CHUNK_OVERLAP", env_vals, st_secrets, "120"), 120
+            )
         if self.top_k is None:
-            self.top_k = _parse_int(_read_setting("EDUPILOT_TOP_K", env_vals, "5"), 5)
+            self.top_k = _parse_int(
+                _read_setting("EDUPILOT_TOP_K", env_vals, st_secrets, "5"), 5
+            )
         if self.relevance_threshold is None:
             self.relevance_threshold = _parse_float(
-                _read_setting("EDUPILOT_RELEVANCE_THRESHOLD", env_vals, "0.32"), 0.32
+                _read_setting("EDUPILOT_RELEVANCE_THRESHOLD", env_vals, st_secrets, "0.32"), 0.32
+            )
+        if self.public_demo_mode is None:
+            self.public_demo_mode = _parse_bool(
+                _read_setting("EDUPILOT_PUBLIC_DEMO_MODE", env_vals, st_secrets, "false"),
+                default=False,
+            )
+        if self.session_llm_limit is None:
+            self.session_llm_limit = max(
+                0,
+                _parse_int(
+                    _read_setting("EDUPILOT_SESSION_LLM_LIMIT", env_vals, st_secrets, "15"), 15
+                ),
             )
         if self.max_file_size_mb is None:
-            self.max_file_size_mb = _parse_int(_read_setting("EDUPILOT_MAX_FILE_SIZE_MB", env_vals, "20"), 20)
+            self.max_file_size_mb = _parse_int(
+                _read_setting("EDUPILOT_MAX_FILE_SIZE_MB", env_vals, st_secrets, "20"), 20
+            )
         if self.data_retention_days is None:
-            self.data_retention_days = _parse_int(_read_setting("EDUPILOT_DATA_RETENTION_DAYS", env_vals, "90"), 90)
+            self.data_retention_days = _parse_int(
+                _read_setting("EDUPILOT_DATA_RETENTION_DAYS", env_vals, st_secrets, "90"), 90
+            )
 
         self.ensure_directories()
 
@@ -197,10 +278,23 @@ class AppConfig:
     def max_file_size_bytes(self) -> int:
         return int(self.max_file_size_mb or 20) * 1024 * 1024
 
+    def can_upload_documents(self) -> bool:
+        return not bool(self.public_demo_mode)
+
+    def can_delete_documents(self) -> bool:
+        return not bool(self.public_demo_mode)
+
+    def can_modify_settings(self) -> bool:
+        return not bool(self.public_demo_mode)
+
+    def can_persist_telemetry(self) -> bool:
+        return not bool(self.public_demo_mode)
+
     def get_api_key(self, provider: Optional[str] = None) -> Optional[str]:
-        """Return API key from OS env or configured env_file without mutating os.environ."""
+        """Return API key from OS env, .env, or st.secrets without mutating os.environ."""
         target = (provider or self.llm_provider or "gemini").lower()
         env_vals = self._load_env_file_values()
+        st_secrets = self._load_st_secrets()
 
         if target == "gemini":
             key = (
@@ -208,10 +302,17 @@ class AppConfig:
                 or os.getenv("GOOGLE_API_KEY")
                 or env_vals.get("GEMINI_API_KEY")
                 or env_vals.get("GOOGLE_API_KEY")
+                or st_secrets.get("GEMINI_API_KEY")
+                or st_secrets.get("GOOGLE_API_KEY")
                 or ""
             )
         elif target == "openai":
-            key = os.getenv("OPENAI_API_KEY") or env_vals.get("OPENAI_API_KEY") or ""
+            key = (
+                os.getenv("OPENAI_API_KEY")
+                or env_vals.get("OPENAI_API_KEY")
+                or st_secrets.get("OPENAI_API_KEY")
+                or ""
+            )
         else:
             key = ""
 
@@ -237,6 +338,8 @@ class AppConfig:
             "chunk_overlap": self.chunk_overlap,
             "top_k": self.top_k,
             "relevance_threshold": self.relevance_threshold,
+            "public_demo_mode": bool(self.public_demo_mode),
+            "session_llm_limit": int(self.session_llm_limit or 0),
             "max_file_size_mb": self.max_file_size_mb,
             "data_retention_days": self.data_retention_days,
             "gemini_configured": self.is_provider_configured("gemini"),
@@ -245,5 +348,5 @@ class AppConfig:
 
 
 def get_config() -> AppConfig:
-    """Create a fresh AppConfig instance populated from environment variables and .env."""
+    """Create a fresh AppConfig instance populated from OS env, .env, and st.secrets."""
     return AppConfig()

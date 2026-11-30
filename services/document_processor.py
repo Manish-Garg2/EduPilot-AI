@@ -50,6 +50,10 @@ class IngestionResult:
     is_duplicate: bool = False
 
 
+class PublicDemoPermissionError(PermissionError):
+    """Raised when a mutating document operation is blocked in Public Demo Mode."""
+
+
 def sanitize_filename(filename: str) -> str:
     """Strip path components and unsafe characters from an uploaded filename."""
     base = Path(filename or "document.txt").name
@@ -92,11 +96,16 @@ class DocumentProcessor:
         config: AppConfig,
         db: DatabaseManager,
         embedding_service: EmbeddingService,
+        chroma_client: Optional[object] = None,
     ) -> None:
         self.config = config
         self.db = db
         self.embedding_service = embedding_service
-        self._chroma_client = chromadb.PersistentClient(path=str(self.config.chroma_dir))
+        self._chroma_client = (
+            chroma_client
+            if chroma_client is not None
+            else chromadb.PersistentClient(path=str(self.config.chroma_dir))
+        )
 
     def get_collection(self):
         """Return or create the ChromaDB collection configured with cosine distance."""
@@ -281,8 +290,13 @@ class DocumentProcessor:
         is_sample: bool = False,
         chunk_size: Optional[int] = None,
         chunk_overlap: Optional[int] = None,
+        _allow_sample_bootstrap: bool = False,
     ) -> IngestionResult:
         """Validate, deduplicate, save, extract, chunk, embed, and index a document."""
+        if not self.config.can_upload_documents() and not (is_sample and _allow_sample_bootstrap):
+            raise PublicDemoPermissionError(
+                "Document uploads are disabled in Public Demo Mode."
+            )
         safe_name = sanitize_filename(filename)
         is_valid, validation_msg, ext = self.validate_upload(safe_name, raw_bytes)
         if not is_valid:
@@ -396,6 +410,10 @@ class DocumentProcessor:
 
     def delete_document(self, doc_id: int) -> Tuple[bool, str]:
         """Remove document vectors from ChromaDB, local file, and SQLite metadata."""
+        if not self.config.can_delete_documents():
+            raise PublicDemoPermissionError(
+                "Document deletion is disabled in Public Demo Mode."
+            )
         doc = self.db.get_document_by_id(doc_id)
         if not doc:
             return False, f"Document ID {doc_id} not found."
@@ -424,6 +442,10 @@ class DocumentProcessor:
         chunk_overlap: Optional[int] = None,
     ) -> IngestionResult:
         """Re-extract, re-chunk, and re-index an existing document."""
+        if not self.config.can_upload_documents():
+            raise PublicDemoPermissionError(
+                "Document reprocessing is disabled in Public Demo Mode."
+            )
         doc = self.db.get_document_by_id(doc_id)
         if not doc:
             return IngestionResult(success=False, message=f"Document ID {doc_id} not found.")
@@ -487,3 +509,54 @@ class DocumentProcessor:
                 document_id=doc_id,
                 filename=doc["filename"],
             )
+
+    def ensure_sample_knowledge_base(self) -> List[IngestionResult]:
+        """Idempotently load the three synthetic sample PDFs without duplicating records/vectors."""
+        from scripts.generate_sample_pdfs import generate_all_sample_pdfs
+
+        expected_names = (
+            "sample_academic_policy.pdf",
+            "sample_assessment_guidelines.pdf",
+            "sample_student_support_faq.pdf",
+        )
+        # Skip disk reads & SHA-256 hashing when all sample documents are already indexed
+        existing_samples = {
+            d["filename"]: d
+            for d in self.db.list_documents()
+            if d.get("is_sample") and d.get("status") == "processed"
+        }
+        if (
+            all(name in existing_samples for name in expected_names)
+            and self.get_collection().count() > 0
+        ):
+            return [
+                IngestionResult(
+                    success=False,
+                    message=f"Sample document '{name}' is already indexed (ID {existing_samples[name]['id']}).",
+                    document_id=int(existing_samples[name]["id"]),
+                    filename=name,
+                    page_count=int(existing_samples[name]["page_count"]),
+                    chunk_count=int(existing_samples[name]["chunk_count"]),
+                    is_duplicate=True,
+                )
+                for name in expected_names
+            ]
+
+        sample_dir = self.config.sample_data_dir
+        sample_paths = [sample_dir / name for name in expected_names]
+        if not all(p.exists() for p in sample_paths):
+            sample_paths = generate_all_sample_pdfs(sample_dir)
+
+        results: List[IngestionResult] = []
+        for path in sample_paths:
+            raw = path.read_bytes()
+            res = self.ingest_bytes(
+                filename=path.name,
+                raw_bytes=raw,
+                is_sample=True,
+                chunk_size=self.config.chunk_size,
+                chunk_overlap=self.config.chunk_overlap,
+                _allow_sample_bootstrap=True,
+            )
+            results.append(res)
+        return results
