@@ -93,13 +93,13 @@ flowchart TD
 
 ```bash
 # 1. Clone and enter the repository
-git clone https://github.com/<your-username>/EduPilot-AI.git
+git clone https://github.com/Manish-Garg2/EduPilot-AI.git
 cd EduPilot-AI
 
 # 2. Create and activate a virtual environment
 python -m venv .venv
 # Windows PowerShell:
-.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 # macOS / Linux:
 source .venv/bin/activate
 
